@@ -1,0 +1,349 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>キャラづくり</title>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--ink:#3b2a22;--cream:#fbf5ea;--latte:#ead9c3;--cocoa:#6b4a3a;--rose:#b8544b}
+*{box-sizing:border-box;margin:0}
+body{background:url(cafe_background.png) center/cover fixed,#f1e2cb;color:var(--ink);font:700 16px/1.6 'Zen Maru Gothic','Hiragino Maru Gothic ProN',sans-serif}
+header,nav{position:fixed;left:0;right:0;max-width:480px;margin:auto;background:var(--cocoa);color:var(--cream);display:flex;z-index:2}
+header{top:0;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top) + 6px) 12px 6px;font-size:18px}
+nav{bottom:0;padding-bottom:env(safe-area-inset-bottom)}
+button,.btn{font:inherit;min-height:50px;padding:10px 16px;border:2px solid var(--cocoa);border-radius:14px;background:var(--cream);color:var(--cocoa);display:block;width:100%;text-align:center}
+header button{width:auto;min-height:44px}
+nav button{border:0;border-radius:0;background:none;color:var(--cream);min-height:64px;border-top:5px solid transparent}
+nav button.on{background:var(--cream);color:var(--cocoa);border-top-color:var(--rose)}
+.pri{background:var(--rose);color:#fff;border-color:var(--rose)}
+.off{opacity:.45}
+main{max-width:480px;margin:auto;padding:calc(env(safe-area-inset-top) + 72px) 14px calc(env(safe-area-inset-bottom) + 84px)}
+.card{background:var(--cream);border-radius:18px;padding:14px;margin-bottom:12px}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+input[type=text]{font:inherit;width:100%;padding:10px;border:2px solid var(--latte);border-radius:10px;background:#fff;color:var(--ink)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.photo{display:block;width:100%;max-height:45vh;object-fit:contain;border-radius:12px;margin-bottom:10px}
+.chips span{display:inline-block;background:var(--latte);border-radius:99px;padding:2px 12px;margin:0 6px 6px 0}
+#list{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#list button{padding:8px;border-color:var(--latte)}.stack{position:relative;width:100%;aspect-ratio:1;overflow:hidden;margin-bottom:8px}
+.stack img,.stack em{position:absolute;object-fit:contain;font-size:11px}
+#dorig,#porig{margin-bottom:10px}
+#list small{display:block;font-size:13px}
+.ov{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center;padding:16px;z-index:5}
+.ov .card{width:100%;max-width:440px;max-height:100%;overflow:auto;margin:0}
+[hidden]{display:none!important}
+ul{columns:2;list-style:none;padding:0;font-size:14px}
+</style></head><body>
+<header><span id="title">つくる</span><button id="gear">設定</button></header>
+<main>
+<section id="make">
+<div class="card"><p id="msg" role="status">AIを準備しています…</p>
+<div id="preview" hidden></div><button id="porig" hidden>元画像を見る</button><div id="result" class="chips"></div></div>
+<label class="btn pri off">写真を撮る<input class="pick" type="file" accept="image/*" capture="environment" disabled></label>
+<div style="height:10px"></div>
+<label class="btn off">写真を読み込む<input class="pick" type="file" accept="image/*" disabled></label>
+</section>
+<section id="own" hidden><div id="list"></div></section>
+</main>
+<nav><button id="tab0" class="on">つくる</button><button id="tab1">所持キャラ</button></nav>
+
+<div id="detail" class="ov" hidden><div class="card">
+<div id="dimg"></div><button id="dorig">元画像を見る</button><input type="text" id="name" maxlength="12" aria-label="名前"><p id="dthemes" class="chips" style="margin-top:8px"></p>
+<div class="two"><button id="del">削除する</button><button id="dclose" class="pri">閉じる</button></div></div></div>
+
+<div id="set" class="ov" hidden><div class="card">
+<p>引き継ぎとバックアップ</p>
+<div class="two"><button id="exp">書き出す</button><label class="btn">復元する<input type="file" id="imp" accept=".json,application/json"></label></div>
+<p id="setmsg" role="status"></p>
+<input type="text" id="code" placeholder="コードを入力" aria-label="コード" autocomplete="off" autocapitalize="characters">
+<div class="two"><button id="ok">決定</button><button id="close" class="pri">閉じる</button></div>
+<ul id="all"></ul></div></div>
+
+<script type="module">
+/* [ID, 表示名, AIに見せる英語の説明]  IDはパーツと紐づけるので変えないでください */
+const THEMES=[
+['t02','カメラ','a camera'],['t03','キャンプ','a camping tent or campfire'],['t04','温泉・お風呂','a hot spring or bathtub'],
+['t05','タワー','a tall tower'],['t06','花','flowers'],['t07','森・植物','trees, leaves or a forest'],['t08','空・雲','the sky with clouds'],
+['t09','海・川','the sea, a river or a lake'],['t10','山','a mountain landscape'],['t11','雪・冬','snow in winter'],['t12','夜・星','the night sky or night lights'],
+['t13','夕焼け','a sunset'],['t14','雨','a rainy day'],['t15','ごはん','a meal or a dish of food'],['t16','スイーツ','sweets, cake or dessert'],
+['t17','飲み物','a drink in a cup or bottle'],['t18','果物・野菜','fresh fruit or vegetables'],['t19','人物','a person'],
+['t22','本・勉強','books or stationery'],['t23','音楽','a musical instrument'],['t24','スポーツ','sports equipment or people playing sports'],
+['t25','車','a car or truck'],['t26','建物・街','buildings or a city street'],['t27','和風','a kimono, tatami room or Japanese craft'],['t28','部屋・家具','a room with furniture'],
+['t29','ファッション','clothes, shoes or bags'],['t30','アート','a drawing or painting'],['t31','お祭り','a festival, party or fireworks'],['t32','道具','tools or household items'],
+['t33','橋','a bridge'],
+['t34','帽子・メガネ','a hat or eyeglasses'],
+['t35','コスメ','cosmetics or makeup'],
+['t36','ライト・ランプ','a lamp, lantern or candle'],
+['t37','手芸','knitting, sewing or handmade crafts'],
+['t38','旅行','a suitcase, map or travel scene'],
+['t39','桜','cherry blossoms'],
+['t40','紅葉','red and yellow autumn leaves'],
+['t41','虹','a rainbow'],
+['t42','砂漠','a sand desert'],
+['t43','滝','a waterfall'],
+['t44','公園','a park or playground'],
+['t45','田んぼ・畑','rice fields or farmland'],
+['t46','麺類','noodles or ramen'],
+['t47','寿司','sushi'],
+['t48','パン','bread or a sandwich'],
+['t49','肉料理','a meat dish'],
+['t50','アイス','ice cream or shaved ice'],
+['t51','お菓子','snacks or candy'],
+['t52','赤ちゃん','a baby'],
+['t53','電車','a train'],
+['t54','飛行機','an airplane'],
+['t55','船','a boat or ship'],
+['t56','自転車・バイク','a bicycle or motorcycle'],
+['t57','お城','a castle'],
+['t58','神社・お寺','a Japanese shrine or temple'],
+['t59','遊園地','an amusement park'],
+['t60','学校','a school or classroom'],
+['t61','お店','the inside of a shop'],
+['t62','宝石・アクセサリー','jewelry'],
+['t63','時計','a clock or wristwatch'],
+['t64','クリスマス','Christmas decorations'],
+['t65','ハロウィン','Halloween decorations']];
+
+/* 2つ目を採用する条件。出すぎる場合は大きくしてください */
+const SECOND_MIN=0.10, SECOND_RATIO=0.35;
+
+const $=id=>document.getElementById(id);
+const labels=THEMES.map(t=>'a photo of '+t[2]);
+
+
+async function detectThemes(dataUrl){
+  const out=await classify(dataUrl,labels,{hypothesis_template:'{}'});
+  const ranked=out.map(o=>{const t=THEMES[labels.indexOf(o.label)];return {id:t[0],name:t[1],score:o.score}})
+    .sort((a,b)=>b.score-a.score);
+  const [a,b]=ranked;
+  const themes=b.score>=SECOND_MIN&&b.score>=a.score*SECOND_RATIO?[a,b]:[a];
+  return {themes,ranked};
+}
+
+/* iPhoneの大きな写真はメモリを使うので縮小する */
+async function shrink(file,max=512){
+  const url=URL.createObjectURL(file),im=new Image();
+  im.src=url;
+  try{await im.decode()}finally{URL.revokeObjectURL(url)}
+  const r=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight));
+  const c=document.createElement('canvas');
+  c.width=Math.round(im.naturalWidth*r);c.height=Math.round(im.naturalHeight*r);
+  c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+  return c.toDataURL('image/jpeg',.85);
+}
+
+
+const KEY='charamaker';
+/* キャラ画像：ペットイメージ/名前.png 。横型と縦型は後でアクセの位置を分けるために区別 */
+const CHARS={
+  yoko:['ちょこ','ぷりん','くっきー','みるく','ぱんな','さっぴ'],
+  tate:['ぱん','ひめ','ぱんぴー','いちご','かのん','すみれ','わたげ','おーろら','かえで','ぴの']};
+const ALL=[...CHARS.yoko,...CHARS.tate];
+/* テーマごとのアクセ：テーマ名,ヘッド,バッグ,アイテム。画像は「フォルダ名/アクセ名.png」 */
+const ROWS='カメラ,カメラ帽,カメラバッグ,インスタントカメラ;キャンプ,ヘッドライト,寝袋リュック,焼きマシュマロ;温泉・お風呂,頭のせタオル,湯けむり,手桶;タワー,タワー帽子,展望台リュック,望遠鏡;花,花かんむり,花びらの羽,花束;森・植物,ふたば,大きな葉っぱ,じょうろ;空・雲,雲のベレー,雲の羽,紙ひこうき;海・川,貝の髪飾り,浮き輪,釣りざお;山,登山帽,登山リュック,ピッケル;雪・冬,ニット帽,マフラー,雪だま;夜・星,夜空のリボン,星空マント,星のランタン;夕焼け,夕日のサンバイザー,オレンジのケープ,風車;雨,カエルフード,レインマント,傘;ごはん,おにぎり帽,しゃもじ背負い,おはしとお茶わん;スイーツ,いちごのせ帽,クリームの羽,ホイップクリーム;飲み物,ストロー付きふた,水筒,コーヒー;果物・野菜,さくらんぼ飾り,収穫かご,にんじん;人物,ヘアバンド,おそろいリュック,手紙;本・勉強,博士帽,ランドセル,大きなえんぴつ;音楽,ヘッドホン,ギターケース,マイク;スポーツ,はちまき,スポーツバッグ,テニスラケット;車,ゴーグル帽,スペアタイヤ,ハンドル;建物・街,屋根の帽子,街並みの背景板,地図;和風,かんざし,和柄の風呂敷,扇子;部屋・家具,ナイトキャップ,クッション,目覚まし時計;ファッション,おしゃれベレー,ショール,ハンドバッグ;アート,絵の具ベレー,キャンバス,絵筆;お祭り,お面,はっぴ,りんご飴;道具,安全ヘルメット,道具リュック,スパナ;橋,アーチの髪飾り,虹色アーチ,旗;帽子・メガネ,丸メガネとハット,帽子ケース,ステッキ;コスメ,ヘアカーラー,大きなリボン,口紅;ライト・ランプ,ペンライトリボン,ライブステージ,ペンライト;手芸,毛糸のぽんぽん,パッチワークマント,編み針と毛糸;旅行,旅行ハット,バックパック,パスポート;桜,桜の髪飾り,桜吹雪,三色だんご;紅葉,どんぐり帽,もみじの羽,焼きいも;虹,虹のカチューシャ,虹の羽,七色の杖;砂漠,ターバン,砂色マント,水がめ;滝,しずくの冠,水しぶきの羽,竹の水てっぽう;公園,紙ぶうと帽,風船,シャボン玉;田んぼ・畑,麦わら帽子,背負いかご,にんじん;麺類,どんぶり帽,のれんマント,大きなはし;寿司,たまご寿司帽,はちらん模様の羽織,湯のみ;パン,コック帽,パンかご,フランスパン;肉料理,骨つき肉飾り,エプロンのひも,フライ返し;アイス,コーン帽,ソフトクリームの渦,棒アイス;お菓子,ドーナツ冠,お菓子袋,クッキー;赤ちゃん,ベビーボンネット,小さな天使の羽,がらがら;電車,車掌帽,切符マント,発車ベル;飛行機,パイロット帽,飛行機の翼,模型飛行機;船,船長帽,帆,かじ輪;自転車・バイク,ヘルメット,風になびくスカーフ,ベル;お城,ティアラ,王様マント,王しゃく;神社・お寺,きつね面,鳥居の飾り,神楽鈴;遊園地,パークの耳付き帽,風船の束,ポップコーン;学校,通学帽,ランリュック,リコーダー;お店,サンバイザー,のぼり旗,おかいもの袋;宝石・アクセサリー,宝石の冠,きらきらの羽,ダイヤの杖;時計,懐中時計ハット,ぜんまいねじ,砂時計;クリスマス,サンタ帽,プレゼント袋,キャンディケイン;ハロウィン,魔女帽子,コウモリの羽,かぼちゃランタン'.split(';').map(r=>r.split(','));
+const PARTS={vehicle:{dir:'乗り物',list:{}},back:{dir:'バッグアクセ',list:{}},head:{dir:'ヘッドアクセ',list:{}},item:{dir:'アイテムアクセ',list:{}}};
+for(const [theme,...names] of ROWS){
+  const id=THEMES.find(t=>t[1]===theme)?.[0].slice(1);
+  ['head','back','item'].forEach((slot,i)=>PARTS[slot].list[names[i]]=(PARTS[slot].list[names[i]]||'')+id+' ');
+}
+const SLOT_NAMES={head:'ヘッド',back:'バッグ',item:'アイテム'};
+const broken=k=>Object.keys(SLOT_NAMES).filter(n=>!Object.hasOwn(PARTS[n].list,k.parts?.[n]||''));
+const LAYERS=['vehicle','back','pet','head','item']; /* 下から順 */
+const pets=()=>{const a=ALL.filter(n=>has('ペットイメージ',n));return a.length?a:ALL};
+const any=a=>a[Math.floor(Math.random()*a.length)];
+function pickParts(ids){
+  const out={};
+  for(const [slot,{list}] of Object.entries(PARTS)){
+    const avail=Object.keys(list).filter(n=>has(PARTS[slot].dir,n));
+    const hit=avail.filter(n=>ids.some(id=>list[n].split(' ').includes(id.slice(1))));
+    out[slot]=any(hit.length?hit:avail);
+  }
+  return out;
+}
+/* 位置：[横の中心, 縦の中心, 大きさ]（%）。横型と縦型で別 */
+const DEF={
+  yoko:{pet:[50,55,60],head:[50,28,34],back:[50,48,80],item:[78,64,30],vehicle:[50,78,75]},
+  tate:{pet:[50,52,66],head:[50,18,32],back:[50,48,74],item:[76,62,28],vehicle:[50,82,66]}};
+/* settings.html で作った petsetting.json があれば自動で反映する */
+let fix=null;
+const ok4=a=>Array.isArray(a)&&a.length===4&&a.every(Number.isFinite);
+async function loadFix(){
+  try{const r=await fetch('petsetting.json',{cache:'no-store'});if(r.ok){const j=await r.json();if(j?.base)fix=j}}catch(e){}
+}
+function place(o,c,n,name){
+  let v=ok4(fix?.base?.[o]?.[n])?fix.base[o][n]:[...DEF[o][n],0];
+  for(const d of [fix?.pet?.[c]?.[n],n==='pet'?null:fix?.acc?.[n+'/'+name]])if(ok4(d))v=v.map((x,i)=>x+d[i]);
+  return v;
+}
+/* 起動時に画像の有無を確認。濁点の保存形式が違う名前（Mac）も順に試す */
+const missing=new Set(), found=new Map();
+const forms=(dir,name)=>[...new Set(['NFC','NFD'].flatMap(a=>['NFC','NFD'].map(b=>`${dir.normalize(a)}/${name.normalize(b)}.png`)))];
+const has=(dir,name)=>!missing.has(`${dir}/${name}`);
+/* HEADで画像と分かれば有り、404なら無し。判断できないときは実際に読み込んで確かめる */
+const canShow=url=>new Promise(ok=>{const im=new Image();im.onload=()=>ok(true);im.onerror=()=>ok(false);im.src=url});
+async function check(dir,name){
+  for(const url of forms(dir,name)){
+    let r;
+    try{r=await fetch(url,{method:'HEAD',cache:'no-cache'})}catch(e){}
+    if(r?.status===404)continue;
+    if((r?.ok&&r.headers.get('content-type')?.startsWith('image/'))||await canShow(url)){found.set(`${dir}/${name}`,url);return}
+  }
+  missing.add(`${dir}/${name}`);
+}
+async function scan(){
+  const jobs=ALL.map(n=>['ペットイメージ',n]);
+  for(const n of ['head','back','item'])for(const name in PARTS[n].list)jobs.push([PARTS[n].dir,name]);
+  let i=0;
+  await Promise.all(Array.from({length:12},async()=>{while(i<jobs.length)await check(...jobs[i++])}));
+}
+function loadImg(im,dir,name){
+  im.onerror=()=>im.remove();
+  im.src=found.get(`${dir}/${name}`)||`${dir}/${name}.png`;
+}
+function stack(k){
+  const box=document.createElement('div'),o=CHARS.yoko.includes(k.c)?'yoko':'tate';
+  box.className='stack';
+  for(const n of LAYERS){
+    const name=n==='pet'?k.c:k.parts?.[n];
+    if(n==='pet'?!ALL.includes(name):!Object.hasOwn(PARTS[n].list,name||''))continue;
+    const [x,y,w,r]=place(o,k.c,n,name),im=new Image();
+    im.alt=name;im.dataset.n=n;
+    im.style.cssText=`left:${x-w/2}%;top:${y-w/2}%;width:${w}%;height:${w}%;transform:rotate(${r}deg)`;
+    const dir=n==='pet'?'ペットイメージ':PARTS[n].dir;
+    if(has(dir,name)){box.append(im);loadImg(im,dir,name)}
+  }
+  return box;
+}
+const partsText=k=>Object.keys(SLOT_NAMES).map(n=>`${SLOT_NAMES[n]}：${k.parts?.[n]&&has(PARTS[n].dir,k.parts[n])?k.parts[n]:'なし'}`);
+function showChar(el,btn,k){
+  const orig=Object.assign(new Image(),{src:k.img,alt:'元画像',className:'photo',hidden:true});
+  const st=stack(k);el.replaceChildren(st,orig);el.hidden=false;btn.hidden=false;btn.textContent='元画像を見る';
+  btn.onclick=()=>{const on=orig.hidden;orig.hidden=!on;st.hidden=on;btn.textContent=on?'キャラに戻る':'元画像を見る'};
+}
+/* 以前の版で追加した分の不足を補う */
+const lacks=k=>!ALL.includes(k.c)||broken(k).length>0;
+const RENAMED={'タピオカドリンク':'コーヒー','双眼鏡':'望遠鏡','ペロペロキャンディ':'ホイップクリーム','お守り':'神楽鈴','三日月の髪飾り':'夜空のリボン','ランプシェード帽':'ペンライトリボン','光の輪':'ライブステージ','ろうそく':'ペンライト','くわ':'にんじん'};
+function assign(k){
+  for(const n in k.parts||{})if(Object.hasOwn(RENAMED,k.parts[n]))k.parts[n]=RENAMED[k.parts[n]];
+  if(!ALL.includes(k.c)){k.c=any(pets());if(/^キャラ\d+$/.test(k.name))k.name=k.c}
+  const bad=broken(k);
+  if(bad.length){const p=pickParts(k.themes);k.parts={...k.parts};for(const n of bad)k.parts[n]=p[n]}
+}
+let list=[],cur,classify,readonly=false;
+const names=k=>k.themes.map(id=>THEMES.find(t=>t[0]===id)?.[1]).filter(Boolean);
+const chips=(el,a)=>el.replaceChildren(...a.map(n=>Object.assign(document.createElement('span'),{textContent:n})));
+const valid=k=>k&&typeof k.id==='string'&&typeof k.name==='string'&&Array.isArray(k.themes)&&k.themes.every(x=>typeof x==='string')
+  &&typeof k.img==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(k.img);
+
+const idb=(mode,fn)=>new Promise((ok,ng)=>{
+  const r=indexedDB.open(KEY,1);
+  r.onupgradeneeded=()=>r.result.createObjectStore('s');
+  r.onerror=()=>ng(r.error);
+  r.onsuccess=()=>{const t=r.result.transaction('s',mode),q=fn(t.objectStore('s'));
+    t.oncomplete=()=>{r.result.close();ok(q.result)};t.onerror=t.onabort=()=>ng(t.error)};
+});
+async function save(){
+  if(readonly)return false;
+  const data={t:Date.now(),list};let n=0;
+  try{localStorage.setItem(KEY,JSON.stringify(data));n++}catch(e){}
+  try{await idb('readwrite',s=>s.put(data,'all'));n++}catch(e){}
+  return n>0;
+}
+async function load(){
+  let a,b,fail=false;
+  try{a=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+  try{b=await idb('readonly',s=>s.get('all'))}catch(e){fail=true}
+  const best=[a,b].filter(x=>x&&Array.isArray(x.list)).sort((x,y)=>y.t-x.t)[0];
+  if(best)list=best.list.filter(valid);
+  else readonly=fail;
+}
+
+function render(){
+  list.forEach(assign);
+  $('tab1').textContent=`所持キャラ（${list.length}）`;
+  $('list').replaceChildren(...list.map(k=>{
+    const b=document.createElement('button'),s=document.createElement('small');
+    s.textContent=names(k).join('・');
+    b.append(stack(k),k.name,s);b.onclick=()=>open(k);return b;
+  }));
+  if(!list.length)$('list').textContent='まだキャラがいません。「つくる」で写真を選んでください。';
+}
+function open(k){
+  cur=k;showChar($('dimg'),$('dorig'),k);$('name').value=k.name;chips($('dthemes'),[...names(k),...partsText(k)]);
+  $('del').textContent='削除する';delete $('del').dataset.sure;$('detail').hidden=false;
+}
+function tab(n){
+  $('make').hidden=n!==0;$('own').hidden=n!==1;
+  $('title').textContent=n?'所持キャラ':'つくる';
+  [0,1].forEach(i=>$('tab'+i).classList.toggle('on',i===n));
+  scrollTo(0,0);
+}
+$('tab0').onclick=()=>tab(0);$('tab1').onclick=()=>tab(1);
+$('dclose').onclick=()=>$('detail').hidden=true;
+$('name').onchange=()=>{cur.name=$('name').value.trim()||'ななし';render();save()};
+$('del').onclick=()=>{
+  if(!$('del').dataset.sure){$('del').dataset.sure=1;$('del').textContent='もう一度で削除';return}
+  list=list.filter(k=>k!==cur);$('detail').hidden=true;render();save();
+};
+$('gear').onclick=()=>{$('code').value='';$('setmsg').textContent='';$('all').textContent='';$('set').hidden=false;$('setmsg').textContent=fix?'petsetting.jsonを反映しています。':'petsetting.jsonは読み込まれていません。'};
+$('close').onclick=()=>{$('set').hidden=true;render();$('preview').hidden=$('porig').hidden=true};
+$('ok').onclick=async()=>{
+  const code=$('code').value.normalize('NFKC').replace(/\s/g,'').toUpperCase().replace(/O/g,'0');
+  if(code==='80807AB0'){
+    $('all').textContent='';$('setmsg').textContent='画像を確認しています…';
+    await ready;
+    $('setmsg').textContent=missing.size?'無い写真の一覧':'無い写真はありません。';
+    $('all').style.columns='1';
+    $('all').replaceChildren(...[...missing].sort().map(x=>Object.assign(document.createElement('li'),{textContent:x+'.png'})));
+    return;
+  }
+  $('all').style.columns='';
+  const ok=code==='P3T7AB0';
+  $('setmsg').textContent=ok?`全${THEMES.length}テーマ`:'コードが違います。';
+  $('all').innerHTML=ok?THEMES.map(t=>`<li>${t[1]}</li>`).join(''):'';
+};
+$('exp').onclick=async()=>{
+  const f=new File([JSON.stringify({app:KEY,v:1,list})],'chara-backup.json',{type:'application/json'});
+  try{
+    if(navigator.canShare?.({files:[f]}))await navigator.share({files:[f]});
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click()}
+  }catch(e){if(e.name!=='AbortError')$('setmsg').textContent='書き出せませんでした。もう一度押してください。'}
+};
+$('imp').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  await ready;
+  try{
+    const j=JSON.parse(await f.text());
+    if(j.app!==KEY||!Array.isArray(j.list))throw 0;
+    const have=new Set(list.map(k=>k.id));
+    const add=j.list.filter(k=>valid(k)&&!have.has(k.id)&&have.add(k.id));
+    list=list.concat(add);render();
+    $('setmsg').textContent=await save()?`${add.length}体を復元しました。`:'端末に保存できませんでした。';
+  }catch(x){$('setmsg').textContent='このアプリの引き継ぎファイルではありません。'}
+};
+
+const inputs=[...document.querySelectorAll('.pick')];
+const enable=on=>inputs.forEach(i=>{i.disabled=!on;i.parentNode.classList.toggle('off',!on)});
+for(const input of inputs)input.onchange=async()=>{
+  const file=input.files[0];input.value='';if(!file)return;
+  enable(false);$('result').textContent='';$('msg').textContent='テーマを調べています…';
+  try{
+    const url=await shrink(file);
+    $('preview').hidden=true;$('porig').hidden=true;
+    const {themes}=await detectThemes(url);
+    const small=await shrink(await (await fetch(url)).blob(),480);
+    const c=any(pets());
+    const k={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),c,name:c,themes:themes.map(t=>t.id),parts:pickParts(themes.map(t=>t.id)),img:small};
+    list.unshift(k);render();showChar($('preview'),$('porig'),k);chips($('result'),[...names(k),...partsText(k)]);
+    $('msg').textContent=await save()?`${k.name}を仲間になりました。`:'追加しましたが、端末に保存できませんでした。';
+  }catch(e){console.error(e);$('msg').textContent='調べられませんでした。別の写真で試してください。'}
+  enable(true);
+};
+
+$('msg').textContent='画像を確認しています…';
+const ready=loadFix().then(scan).then(load).then(async()=>{const old=list.some(lacks);render();if(old)await save()});
+await ready;
+if(readonly)$('msg').textContent='保存データを読めませんでした。再読み込みしてください。';
+else try{
+  const {pipeline}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.5');
+  classify=await pipeline('zero-shot-image-classification','Xenova/clip-vit-base-patch32',{dtype:'q8',
+    progress_callback:p=>{if(p.status==='progress')$('msg').textContent=`AIをダウンロード中 ${Math.round(p.progress)}%`}});
+  enable(true);$('msg').textContent='写真を撮るか、読み込んでください。';
+}catch(e){console.error(e);$('msg').textContent='AIを読み込めませんでした。通信を確認して再読み込みしてください。'}
+</script></body></html>
